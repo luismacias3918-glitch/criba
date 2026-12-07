@@ -14,7 +14,9 @@ Aplicación web para fotógrafos que agiliza la selección de fotos después de 
 
 ## Cómo usarla
 
-Abre `index.html` en **Chrome** o **Edge**. No necesita instalación.
+**Úsala en línea:** https://luismacias3918-glitch.github.io/criba/
+
+O descarga `index.html` y ábrelo en **Chrome** o **Edge**. No necesita instalación.
 
 En Safari y Firefox también funciona, pero no puede escribir en carpetas: la selección se descarga como ZIP.
 
