@@ -1,0 +1,1430 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Criba · Selector de fotos</title>
+<style>
+:root{
+  --bg:#111214; --panel:#1a1c1f; --panel2:#22252a; --line:#2e3238; --text:#e8e9eb; --muted:#9aa0a8;
+  --accent:#4f8cff; --keep:#2fbf71; --drop:#e5484d; --warn:#f5a524; --radius:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;user-select:none;-webkit-user-select:none}
+header,aside h3,.tabs,.rv-bottom{user-select:none;-webkit-user-select:none}
+button:hover{border-color:#4a505a}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.keep{background:var(--keep);border-color:var(--keep);color:#06140c}
+button.drop{background:var(--drop);border-color:var(--drop);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{background:transparent}
+input,select{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+kbd{font:12px ui-monospace,monospace;background:#2a2e34;border:1px solid #3a3f47;border-bottom-width:2px;border-radius:4px;padding:1px 5px}
+.app{display:grid;grid-template-rows:auto 1fr;height:100vh}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.brand{font-weight:700;font-size:17px;letter-spacing:.3px;margin-right:6px}
+.brand span{color:var(--accent)}
+.tabs{display:flex;gap:4px;background:var(--bg);padding:3px;border-radius:9px}
+.tabs button{border:none;background:transparent;padding:6px 14px}
+.tabs button.on{background:var(--panel2);box-shadow:0 0 0 1px var(--line)}
+.stats{margin-left:auto;display:flex;gap:14px;color:var(--muted);font-size:13px}
+.stats b{color:var(--text)}
+.body{display:grid;grid-template-columns:260px 1fr;min-height:0}
+aside{border-right:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px;display:flex;flex-direction:column;gap:18px}
+aside h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{padding:5px 10px;font-size:13px}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tagrow{display:grid;grid-template-columns:22px 28px 1fr 26px;gap:6px;align-items:center;margin-bottom:6px}
+.tagrow input[type=color]{width:28px;height:26px;padding:0;border:none;background:none}
+.tagrow input[type=text]{width:100%;padding:4px 6px}
+.tagrow .del{padding:2px;border:none;background:none;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:99px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-size:13px}
+.chip.on{outline:2px solid var(--accent)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.small{font-size:12px;color:var(--muted)}
+main{position:relative;min-width:0;min-height:0;overflow:hidden}
+section.view{position:absolute;inset:0;display:none}
+section.view.on{display:flex;flex-direction:column}
+/* Library */
+.libbar{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.grid{flex:1;overflow:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;align-content:start}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;cursor:pointer;user-select:none}
+.card .th{aspect-ratio:3/2;background:#0b0c0d center/contain no-repeat;display:flex;align-items:center;justify-content:center;color:#555}
+.card .meta{padding:6px 8px;display:flex;gap:6px;align-items:center;font-size:12px}
+.card .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.card.selected{border-color:var(--keep)}
+.card.discarded{opacity:.42}
+.card.checked{outline:3px solid var(--accent);outline-offset:-1px}
+.card .chk{position:absolute;top:6px;left:6px;width:22px;height:22px;border-radius:6px;background:#000a;border:1px solid #fff6;display:flex;align-items:center;justify-content:center;font-size:13px}
+.card.checked .chk{background:var(--accent);border-color:var(--accent)}
+.card .st{position:absolute;top:6px;right:6px;font-size:11px;font-weight:700;padding:2px 7px;border-radius:99px;background:#000a}
+.card.selected .st{background:var(--keep);color:#06140c}
+.card.discarded .st{background:var(--drop)}
+.badge{font-size:10px;font-weight:700;padding:1px 5px;border-radius:4px;background:#2c3139;color:#cfd3d8;letter-spacing:.3px}
+.badge.raw{background:#5b3bd1;color:#fff}
+.badge.jpg{background:#1d6f5f;color:#fff}
+.link{cursor:pointer;opacity:.85}
+.empty{margin:auto;text-align:center;color:var(--muted);max-width:520px;padding:30px}
+.empty h2{color:var(--text);margin:0 0 8px}
+.drop-hint{border:2px dashed var(--line);border-radius:14px;padding:30px;margin-top:16px}
+/* Viewer */
+.viewer{position:relative;overflow:hidden;background:#0a0a0b;touch-action:none}
+.viewer .vimg{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none;image-orientation:from-image}
+.viewer.zoomed{cursor:grab}
+.viewer.zoomed.panning{cursor:grabbing}
+.viewer .zl{position:absolute;right:8px;bottom:8px;background:#000b;padding:2px 8px;border-radius:6px;font-size:12px;display:none}
+.viewer.zoomed .zl{display:block}
+.viewer .facebox{position:absolute;border:2px solid #ffd54a;border-radius:6px;pointer-events:none;display:none}
+/* Review */
+.rv-top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.rv-top .nm{font-weight:600}
+.stage{flex:1;position:relative;min-height:0;padding:14px}
+.swcard{position:absolute;inset:14px;border-radius:14px;overflow:hidden;box-shadow:0 10px 40px #0008;will-change:transform}
+.swcard .viewer{position:absolute;inset:0}
+.swcard.anim{transition:transform .22s ease-out, opacity .22s}
+.stamp{position:absolute;top:24px;padding:6px 16px;border:4px solid;border-radius:10px;font-weight:800;font-size:28px;letter-spacing:2px;opacity:0;pointer-events:none;z-index:3;background:#0006}
+.stamp.k{left:24px;color:var(--keep);transform:rotate(-12deg)}
+.stamp.d{right:24px;color:var(--drop);transform:rotate(12deg)}
+.stamp.t{left:50%;transform:translateX(-50%);color:var(--warn)}
+.loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);z-index:2;pointer-events:none}
+.spinner{width:34px;height:34px;border:3px solid #333;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.rv-bottom{display:flex;flex-direction:column;gap:8px;padding:12px 14px 10px;border-top:1px solid var(--line)}
+.rv-main{display:flex;justify-content:space-between;gap:12px}
+.rv-main .big{padding:12px 0;width:min(260px,45%);font-size:16px;font-weight:700}
+.rv-sec{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+.rv-sec button{padding:4px 10px;font-size:12px;color:var(--muted);background:transparent}
+.rv-sec button:hover{color:var(--text)}
+.tagmenu{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;z-index:10;min-width:280px;box-shadow:0 20px 60px #000a;display:none}
+.tagmenu.on{display:block}
+.tagmenu button{display:flex;width:100%;align-items:center;gap:10px;margin-bottom:6px;text-align:left}
+.tagmenu button.cur{outline:2px solid var(--accent)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#2a2e35;border:1px solid var(--line);padding:9px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;z-index:100}
+.toast.on{opacity:1;transform:translateX(-50%)}
+/* Compare */
+.cmp-grid{flex:1;display:grid;gap:8px;padding:8px;min-height:0}
+.cmp-grid.n1{grid-template-columns:1fr}
+.cmp-grid.n2{grid-template-columns:1fr 1fr}
+.cmp-grid.n3{grid-template-columns:1fr 1fr 1fr}
+.cmp-grid.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.pane{display:flex;flex-direction:column;min-height:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.pane.selected{border-color:var(--keep)}
+.pane .viewer{flex:1;min-height:0}
+.pane .pbar{display:flex;align-items:center;gap:6px;padding:6px 8px;font-size:12px}
+.pane .pbar .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pane .pbar button{padding:4px 9px;font-size:12px}
+/* Modal */
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal.on{display:flex}
+.dlg{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto}
+.dlg h2{margin:0 0 14px;font-size:18px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;cursor:pointer}
+.opt:has(input:checked){border-color:var(--accent);background:#4f8cff14}
+.opt input{margin-top:3px}
+.fs{margin-bottom:14px}
+.fs > label.lbl{display:block;font-weight:600;margin-bottom:6px}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.progress{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-top:12px}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+.sumgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sumbox{background:var(--panel2);border-radius:10px;padding:12px}
+.sumbox .n{font-size:26px;font-weight:700}
+.warnbar{background:#f5a52418;border:1px solid #f5a52455;color:#ffd68a;padding:8px 12px;border-radius:8px;font-size:13px}
+.help td{padding:3px 10px 3px 0;vertical-align:top}
+@media (max-width:820px){
+  .body{grid-template-columns:1fr}
+  aside{display:none}
+  aside.show{display:flex;position:absolute;z-index:20;inset:auto 0 0 0;top:56px;width:100%}
+  .stats{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">Criba<span>.</span></div>
+    <button class="primary" id="btnImport" title="Elegir una carpeta o la tarjeta SD">📂 Importar carpeta / SD</button>
+    <input type="file" id="fileInput" webkitdirectory multiple hidden>
+    <div class="tabs" id="tabs">
+      <button data-view="library" class="on">Biblioteca</button>
+      <button data-view="review">Revisar</button>
+      <button data-view="compare">Comparar <span id="cmpCount"></span></button>
+    </div>
+    <button id="btnExport" disabled>💾 Guardar selección</button>
+    <button class="ghost" id="btnHelp" title="Atajos de teclado">⌨ Atajos</button>
+    <button class="ghost" id="btnMenu" style="display:none">☰ Filtros</button>
+    <div class="stats" id="stats"></div>
+  </header>
+  <div class="body">
+    <aside id="aside">
+      <div>
+        <h3>Formato</h3>
+        <div class="seg" id="fFormat">
+          <button data-v="all" class="on">Ambos</button><button data-v="raw">Solo RAW</button><button data-v="jpg">Solo JPG</button>
+        </div>
+      </div>
+      <div>
+        <h3>Estado</h3>
+        <div class="seg" id="fStatus">
+          <button data-v="all" class="on">Todas</button><button data-v="pending">Sin revisar</button>
+          <button data-v="selected">Seleccionadas</button><button data-v="discarded">Descartadas</button>
+        </div>
+      </div>
+      <div>
+        <h3>Buscar por etiqueta</h3>
+        <div id="fTags" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+      </div>
+      <div>
+        <h3>Mis etiquetas</h3>
+        <div id="tagEditor"></div>
+        <button id="btnAddTag" style="width:100%;margin-top:4px">+ Nueva etiqueta</button>
+        <p class="small">Las 9 primeras se asignan con las teclas <kbd>1</kbd>…<kbd>9</kbd>. <kbd>0</kbd> quita la etiqueta.</p>
+      </div>
+      <div>
+        <h3>Pares RAW + JPG</h3>
+        <label class="small" style="display:flex;gap:8px;align-items:center;color:var(--text)">
+          <input type="checkbox" id="optLink" checked> Relacionar automáticamente
+        </label>
+        <p class="small">Si una foto existe en ambos formatos se trata como una sola imagen. Puedes desvincular un par con el icono 🔗.</p>
+        <button id="btnRelink" style="width:100%">Volver a relacionar todo</button>
+      </div>
+      <div>
+        <h3>Revisión</h3>
+        <label class="small" style="display:flex;gap:8px;align-items:center;color:var(--text)">
+          <input type="checkbox" id="optFace" checked> <kbd>Espacio</kbd> acerca al rostro
+        </label>
+        <p class="small" id="faceInfo"></p>
+      </div>
+    </aside>
+    <main>
+      <!-- LIBRARY -->
+      <section class="view on" id="v-library">
+        <div class="libbar" id="libbar" style="display:none">
+          <span id="libCount" class="small"></span>
+          <span style="flex:1"></span>
+          <span class="small" id="checkInfo"></span>
+          <button id="btnCheckClear">Limpiar marcadas</button>
+          <button id="btnCompareChecked" class="primary">Comparar marcadas</button>
+          <button id="btnReviewHere">▶ Revisar estas fotos</button>
+          <button id="btnClean" class="drop" style="display:none">🗑 Limpiar descartadas</button>
+        </div>
+        <div class="grid" id="grid"></div>
+        <div class="empty" id="libEmpty">
+          <h2>Importa tu sesión</h2>
+          <p>Elige la carpeta de la sesión o directamente la tarjeta SD (por ejemplo la carpeta <b>DCIM</b>). Criba busca en todas las subcarpetas, separa los <b>RAW</b> de los <b>JPG</b> y relaciona los pares que son la misma foto.</p>
+          <div class="drop-hint">También puedes <b>arrastrar una carpeta aquí</b>.</div>
+          <p class="small" id="compatNote"></p>
+        </div>
+      </section>
+      <!-- REVIEW -->
+      <section class="view" id="v-review">
+        <div class="rv-top">
+          <span class="nm" id="rvName">—</span>
+          <span id="rvBadges"></span>
+          <span id="rvTag"></span>
+          <span class="small" id="rvPos"></span>
+          <span style="flex:1"></span>
+          <button id="rvPrev" title="Anterior (Re Pág)">‹</button>
+          <button id="rvNext" title="Siguiente (Av Pág)">›</button>
+        </div>
+        <div class="stage" id="stage">
+          <div class="swcard" id="swcard">
+            <div class="stamp k">CONSERVAR</div><div class="stamp d">DESCARTAR</div><div class="stamp t">ETIQUETA</div>
+            <div id="rvViewer"></div>
+            <div class="loading" id="rvLoading"><div class="spinner"></div></div>
+          </div>
+          <div class="empty" id="rvEmpty" style="display:none;position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column"></div>
+          <div class="tagmenu" id="tagMenu"></div>
+        </div>
+        <div class="rv-bottom">
+          <div class="rv-main">
+            <button class="drop big" id="rvDrop">✕ Descartar</button>
+            <button class="keep big" id="rvKeep">✓ Conservar</button>
+          </div>
+          <div class="rv-sec">
+            <button id="rvTagBtn">🏷 Etiqueta</button>
+            <button id="rvFace">🙂 Rostro</button>
+            <button id="rvSimilar" title="Comparar con las fotos tomadas casi al mismo tiempo">⧉ Similares</button>
+          </div>
+        </div>
+      </section>
+      <!-- COMPARE -->
+      <section class="view" id="v-compare">
+        <div class="rv-top">
+          <b>Comparar</b>
+          <span class="small">Hasta 4 fotos. El zoom y el desplazamiento se sincronizan entre todas. Doble clic para acercar/alejar, rueda del ratón para ajustar.</span>
+          <span style="flex:1"></span>
+          <label class="small" style="display:flex;gap:6px;align-items:center;color:var(--text)"><input type="checkbox" id="optSync" checked> Sincronizar zoom</label>
+          <button id="cmpKeepRest" class="keep">✓ Conservar las que quedan</button>
+          <button id="cmpBack">Volver</button>
+        </div>
+        <div class="cmp-grid" id="cmpGrid"></div>
+        <div class="empty" id="cmpEmpty">
+          <h2>Nada que comparar todavía</h2>
+          <p>En la <b>Biblioteca</b> marca hasta 4 fotos con la casilla de la esquina, o en <b>Revisar</b> pulsa <kbd>C</kbd> para comparar la foto actual con las que tomaste casi al mismo tiempo.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- EXPORT MODAL -->
+<div class="modal" id="mExport">
+  <div class="dlg">
+    <h2>Guardar las fotos seleccionadas</h2>
+    <div id="exWarn"></div>
+    <div class="fs">
+      <label class="lbl">¿Qué hago con los archivos?</label>
+      <label class="opt"><input type="radio" name="exMode" value="copy" checked><div><b>Copiar a una carpeta nueva</b><div class="small">Los originales se quedan intactos.</div></div></label>
+      <label class="opt" id="optMove"><input type="radio" name="exMode" value="move"><div><b>Mover los archivos</b><div class="small">Las fotos seleccionadas salen de su carpeta original.</div></div></label>
+    </div>
+    <div class="fs">
+      <label class="lbl">Formatos a guardar</label>
+      <label class="opt"><input type="radio" name="exFmt" value="both" checked><div><b>RAW y JPG</b></div></label>
+      <label class="opt"><input type="radio" name="exFmt" value="raw"><div><b>Solo RAW</b></div></label>
+      <label class="opt"><input type="radio" name="exFmt" value="jpg"><div><b>Solo JPG</b></div></label>
+    </div>
+    <div class="fs">
+      <label class="opt"><input type="checkbox" id="exByTag" checked><div><b>Crear una carpeta por etiqueta</b><div class="small" id="exTagInfo"></div></div></label>
+    </div>
+    <div class="fs">
+      <label class="lbl" for="exName">Nombre de la carpeta nueva</label>
+      <input id="exName" style="width:100%">
+    </div>
+    <div class="small" id="exPreview"></div>
+    <div class="progress" id="exProg" style="display:none"><i></i></div>
+    <div class="small" id="exStatus" style="margin-top:6px"></div>
+    <div class="row">
+      <button id="exCancel">Cancelar</button>
+      <button class="primary" id="exGo">Elegir destino y guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- CLEAN MODAL -->
+<div class="modal" id="mClean">
+  <div class="dlg">
+    <h2>🗑 Limpiar fotos descartadas</h2>
+    <div class="fs" id="clScopeBox">
+      <label class="lbl">¿Cuáles?</label>
+      <label class="opt"><input type="radio" name="clScope" value="all" checked><div><b>Todas las descartadas</b> <span class="small" id="clAllInfo"></span></div></label>
+      <label class="opt"><input type="radio" name="clScope" value="checked"><div><b>Solo las descartadas que marqué</b> <span class="small" id="clChkInfo"></span></div></label>
+    </div>
+    <div class="fs">
+      <label class="lbl">¿Qué hago con ellas?</label>
+      <label class="opt"><input type="radio" name="clMode" value="list" checked><div><b>Quitarlas de la biblioteca</b><div class="small">Desaparecen de Criba, pero los archivos siguen en tu disco o tarjeta.</div></div></label>
+      <label class="opt fsonly"><input type="radio" name="clMode" value="folder"><div><b>Moverlas a una carpeta "_Descartadas"</b><div class="small">Se apartan dentro de su misma carpeta. Puedes recuperarlas cuando quieras.</div></div></label>
+      <label class="opt fsonly"><input type="radio" name="clMode" value="delete"><div><b style="color:var(--drop)">Eliminarlas del disco definitivamente</b><div class="small">No pasan por la Papelera. No se puede deshacer.</div></div></label>
+    </div>
+    <div id="clWarn"></div>
+    <div class="small" id="clPreview"></div>
+    <div class="progress" id="clProg" style="display:none"><i></i></div>
+    <div class="small" id="clStatus" style="margin-top:6px"></div>
+    <div class="row">
+      <button id="clCancel">Cancelar</button>
+      <button class="drop" id="clGo">Limpiar</button>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal" id="mSummary">
+  <div class="dlg">
+    <h2>✅ Listo</h2>
+    <div id="sumBody"></div>
+    <div class="row"><button class="primary" id="sumClose">Cerrar</button></div>
+  </div>
+</div>
+
+<!-- HELP MODAL -->
+<div class="modal" id="mHelp">
+  <div class="dlg">
+    <h2>Atajos de teclado</h2>
+    <table class="help">
+      <tr><td><kbd>→</kbd> / deslizar a la derecha</td><td>Conservar y pasar a la siguiente</td></tr>
+      <tr><td><kbd>←</kbd> / deslizar a la izquierda</td><td>Descartar</td></tr>
+      <tr><td><kbd>↑</kbd> / deslizar hacia arriba</td><td>Elegir etiqueta</td></tr>
+      <tr><td><kbd>1</kbd>…<kbd>9</kbd></td><td>Poner etiqueta (pulsa de nuevo para quitarla). <kbd>0</kbd> quita la etiqueta. En la biblioteca se aplica a las fotos marcadas.</td></tr>
+      <tr><td><kbd>Espacio</kbd> / doble clic</td><td>Acercar (al rostro o al punto del clic) · otra vez para ver completa</td></tr>
+      <tr><td><kbd>F</kbd></td><td>Ir directamente al rostro</td></tr>
+      <tr><td>Arrastrar con zoom</td><td>Mover la foto</td></tr>
+      <tr><td>Rueda del ratón</td><td>Zoom progresivo</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Comparar con las fotos tomadas casi al mismo tiempo</td></tr>
+      <tr><td><kbd>Re Pág</kbd> / <kbd>Av Pág</kbd></td><td>Anterior / siguiente sin decidir</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Deshacer la última decisión o etiqueta</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>En Revisar: volver a la Biblioteca (si el menú de etiquetas está abierto, lo cierra)</td></tr>
+    </table>
+    <div class="row"><button class="primary" id="helpClose">Entendido</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* =========================================================
+   Constantes y estado
+   ========================================================= */
+const RAW_EXT = new Set(['cr2','cr3','crw','nef','nrw','arw','srf','sr2','raf','orf','rw2','rwl','pef','dng','srw','3fr','iiq','x3f','erf','kdc','mrw','mos','mef','gpr']);
+const JPG_EXT = new Set(['jpg','jpeg','jpe']);
+const HAS_FS = 'showDirectoryPicker' in window;
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+
+const DEFAULT_TAGS = [
+  {id:'t1', name:'Favoritas', color:'#f5c542'},
+  {id:'t2', name:'Redes sociales', color:'#e2468d'},
+  {id:'t3', name:'Más edición', color:'#4f8cff'},
+  {id:'t4', name:'Cliente', color:'#2fbf71'},
+];
+
+const S = {
+  items: [],            // {id, key, base, dir, raw, jpg, status, tag, time}
+  roots: [],            // directory handles importados
+  tags: load('criba.tags', DEFAULT_TAGS),
+  filter: {format:'all', status:'all', tag:null},
+  view: 'library',
+  reviewList: [], reviewIdx: 0,
+  compareIds: [],
+  checked: new Set(),
+  undo: [],
+  autoLink: true,
+  fsMode: false,
+};
+let nextId = 1;
+
+function load(k, def){ try{ const v = JSON.parse(localStorage.getItem(k)); return v ?? structuredClone(def);}catch{ return structuredClone(def);} }
+function save(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
+
+/* Decisiones persistentes (por si se cierra la pestaña a mitad de sesión) */
+let decisions = load('criba.decisions', {});
+let saveDecTimer;
+function recKey(r){ return r.path + '|' + r.size; }
+function persistDecisions(){
+  clearTimeout(saveDecTimer);
+  saveDecTimer = setTimeout(()=>{
+    for (const it of S.items){
+      const v = (it.status!=='pending' || it.tag) ? {s:it.status, t:it.tag} : null;
+      for (const r of [it.raw, it.jpg]) if (r){ if (v) decisions[recKey(r)] = v; else delete decisions[recKey(r)]; }
+    }
+    const keys = Object.keys(decisions);
+    if (keys.length > 20000) for (const k of keys.slice(0, keys.length-20000)) delete decisions[k];
+    save('criba.decisions', decisions);
+  }, 400);
+}
+
+/* =========================================================
+   Utilidades UI
+   ========================================================= */
+let toastT;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'),1800); }
+function fmtBytes(b){ if(!b) return '0 B'; const u=['B','KB','MB','GB','TB']; const i=Math.min(u.length-1,Math.floor(Math.log(b)/Math.log(1024))); return (b/1024**i).toFixed(i?1:0)+' '+u[i]; }
+function tagById(id){ return S.tags.find(t=>t.id===id); }
+function itemById(id){ return S.items.find(i=>i.id===id); }
+function itemName(it){ return (it.raw||it.jpg).name.replace(/\.[^.]+$/,'') ; }
+function itemSize(it){ return (it.raw?.size||0)+(it.jpg?.size||0); }
+function badges(it){
+  let h='';
+  if (it.raw) h+=`<span class="badge raw">${it.raw.ext.toUpperCase()}</span> `;
+  if (it.jpg) h+=`<span class="badge jpg">JPG</span> `;
+  if (it.raw && it.jpg) h+=`<span class="link" data-unlink="${it.id}" title="RAW y JPG relacionados. Clic para desvincular">🔗</span>`;
+  return h;
+}
+function tagHTML(id){ const t=tagById(id); return t?`<span class="chip" style="cursor:default"><span class="dot" style="background:${t.color}"></span>${esc(t.name)}</span>`:''; }
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* =========================================================
+   Importación (Historia 1)
+   ========================================================= */
+function extOf(name){ const i=name.lastIndexOf('.'); return i<0?'':name.slice(i+1).toLowerCase(); }
+
+async function walkDir(dir, path, out){
+  for await (const [name, h] of dir.entries()){
+    if (name.startsWith('.') || name==='_Descartadas') continue;
+    if (h.kind === 'directory'){ await walkDir(h, path+name+'/', out); continue; }
+    const ext = extOf(name);
+    const kind = RAW_EXT.has(ext) ? 'raw' : JPG_EXT.has(ext) ? 'jpg' : null;
+    if (!kind) continue;
+    const f = await h.getFile();
+    out.push({name, ext, kind, size:f.size, time:f.lastModified, path:path+name, dirPath:path, handle:h, parent:dir, file:f});
+    if (out.length % 50 === 0) $('#libEmpty h2').textContent = `Leyendo… ${out.length} fotos`;
+  }
+}
+
+async function importWithPicker(){
+  if (!HAS_FS){ $('#fileInput').click(); return; }
+  try{
+    const dir = await window.showDirectoryPicker({id:'criba-import', mode:'read'});
+    await importDirHandle(dir);
+  }catch(e){ if (e.name!=='AbortError') { console.error(e); toast('No se pudo abrir la carpeta: '+e.message); } }
+}
+async function importDirHandle(dir){
+  S.fsMode = true;
+  S.roots.push(dir);
+  const recs = [];
+  $('#libEmpty h2').textContent = 'Leyendo…';
+  await walkDir(dir, dir.name+'/', recs);
+  addRecords(recs);
+}
+function importFileList(files){
+  const recs = [];
+  for (const f of files){
+    const ext = extOf(f.name);
+    const kind = RAW_EXT.has(ext) ? 'raw' : JPG_EXT.has(ext) ? 'jpg' : null;
+    if (!kind) continue;
+    const path = f.webkitRelativePath || f.name;
+    if (path.split('/').some(p=>p.startsWith('.') || p==='_Descartadas')) continue;
+    recs.push({name:f.name, ext, kind, size:f.size, time:f.lastModified, path, dirPath:path.slice(0, path.length-f.name.length), file:f});
+  }
+  addRecords(recs);
+}
+
+function addRecords(recs){
+  const known = new Set();
+  for (const it of S.items) for (const r of [it.raw,it.jpg]) if (r) known.add(r.path);
+  recs = recs.filter(r=>!known.has(r.path));
+  if (!recs.length){ toast('No se encontraron fotos RAW o JPG nuevas'); render(); return; }
+  const loose = recs.map(r=>makeItem(r.kind==='raw'?r:null, r.kind==='jpg'?r:null));
+  // restaurar decisiones previas
+  for (const it of loose){ const d = decisions[recKey(it.raw||it.jpg)]; if (d){ it.status=d.s; it.tag=tagById(d.t)?d.t:null; } }
+  S.items.push(...loose);
+  if (S.autoLink) relinkAll(false);
+  sortItems();
+  const nRaw = recs.filter(r=>r.kind==='raw').length, nJpg = recs.length-nRaw;
+  const pairs = S.items.filter(i=>i.raw&&i.jpg).length;
+  toast(`${recs.length} archivos: ${nRaw} RAW, ${nJpg} JPG · ${pairs} pares relacionados`);
+  render();
+}
+function makeItem(raw, jpg){
+  const r = raw||jpg;
+  return {id:nextId++, key:(r.dirPath+r.name.replace(/\.[^.]+$/,'')).toLowerCase(), raw, jpg, status:'pending', tag:null, time:r.time, unlinked:false};
+}
+function sortItems(){ S.items.sort((a,b)=> (a.time-b.time) || itemName(a).localeCompare(itemName(b))); }
+
+function relinkAll(showMsg=true){
+  const byKey = new Map(); const out = [];
+  for (const it of S.items){
+    if (it.raw && it.jpg){ out.push(it); continue; }
+    const k = it.key;
+    const other = byKey.get(k);
+    if (other && ((other.raw && it.jpg && !other.jpg) || (other.jpg && it.raw && !other.raw))){
+      other.raw = other.raw||it.raw; other.jpg = other.jpg||it.jpg;
+      other.status = mergeStatus(other.status, it.status); other.tag = other.tag||it.tag;
+      other.time = Math.min(other.time, it.time);
+      byKey.delete(k);
+      if (S.compareIds.includes(it.id)) S.compareIds = S.compareIds.filter(x=>x!==it.id);
+      S.checked.delete(it.id);
+    } else { byKey.set(k, it); out.push(it); }
+  }
+  S.items = out;
+  if (showMsg){ sortItems(); refreshReviewList(true); render(); toast(`${S.items.filter(i=>i.raw&&i.jpg).length} pares RAW+JPG relacionados`); }
+}
+function mergeStatus(a,b){ if (a==='selected'||b==='selected') return 'selected'; if (a==='discarded'||b==='discarded') return 'discarded'; return 'pending'; }
+
+function unlink(id){
+  const it = itemById(id); if (!it || !(it.raw&&it.jpg)) return;
+  const j = makeItem(null, it.jpg); j.status=it.status; j.tag=it.tag; j.time=it.time;
+  it.jpg = null; it.unlinked = true; j.unlinked = true;
+  S.items.splice(S.items.indexOf(it)+1, 0, j);
+  dropCache(it.id);
+  // en revisión, insertar el JPG justo después del RAW
+  const ri = S.reviewList.indexOf(it.id); if (ri>=0) S.reviewList.splice(ri+1,0,j.id);
+  toast('Par desvinculado: ahora RAW y JPG se revisan por separado');
+  render();
+}
+
+/* =========================================================
+   Vistas previas rápidas (JPG directo / JPEG embebido en el RAW)
+   ========================================================= */
+async function getFile(rec){ if (rec.file) return rec.file; rec.file = await rec.handle.getFile(); return rec.file; }
+
+// Busca el JPEG embebido más grande dentro de un archivo RAW (CR2, NEF, ARW, DNG, RAF, CR3…)
+function findLargestJpeg(buf){
+  const u = new Uint8Array(buf); const n = u.length;
+  let best = null;
+  for (let i = 0; i < n-3; i++){
+    if (u[i]!==0xFF || u[i+1]!==0xD8 || u[i+2]!==0xFF) continue;
+    const end = jpegEnd(u, i);
+    if (end>0){
+      const len = end-i;
+      if (!best || len > best[1]-best[0]) best = [i, end];
+      if (len > 64) i = end-1; // saltar el JPEG ya leído
+    }
+  }
+  return best;
+}
+function jpegEnd(u, start){
+  let p = start+2; const n=u.length; let sof=false;
+  while (p < n-4){
+    if (u[p]!==0xFF) return -1;
+    let m = u[p+1];
+    while (m===0xFF && p<n-2){ p++; m=u[p+1]; }
+    if (m===0xD9) return p+2;
+    if (m>=0xD0 && m<=0xD7 || m===0x01){ p+=2; continue; }
+    const len = (u[p+2]<<8)|u[p+3];
+    if (len<2) return -1;
+    if (m>=0xC0 && m<=0xCF && m!==0xC4 && m!==0xC8 && m!==0xCC) sof=true;
+    if (m===0xDA){
+      if (!sof) return -1;
+      p += 2+len;
+      // datos de entropía: buscar FF seguido de algo que no sea 00 ni RST
+      while (p < n-1){
+        if (u[p]===0xFF){
+          const x=u[p+1];
+          if (x===0x00 || (x>=0xD0&&x<=0xD7) || x===0xFF){ p+= (x===0xFF?1:2); continue; }
+          break; // nuevo marcador (EOI o DHT/SOS progresivo)
+        }
+        p++;
+      }
+      continue;
+    }
+    p += 2+len;
+  }
+  return -1;
+}
+
+const previewCache = new Map(); // id -> Promise<url>
+const thumbCache = new Map();
+function dropCache(id){
+  for (const c of [previewCache, thumbCache]){ const p=c.get(id); if (p){ p.then(u=>u&&u.startsWith('blob:')&&URL.revokeObjectURL(u)).catch(()=>{}); c.delete(id);} }
+}
+async function previewBlob(it){
+  if (it.jpg) return await getFile(it.jpg);
+  const f = await getFile(it.raw);
+  if (it.raw.previewRange){ const [a,b]=it.raw.previewRange; return f.slice(a,b,'image/jpeg'); }
+  const buf = await f.arrayBuffer();
+  const r = findLargestJpeg(buf);
+  if (!r) throw new Error('Este RAW no trae vista previa JPEG embebida');
+  it.raw.previewRange = r;
+  return new Blob([buf.slice(r[0], r[1])], {type:'image/jpeg'});
+}
+function getPreview(it){
+  if (previewCache.has(it.id)){ const p = previewCache.get(it.id); previewCache.delete(it.id); previewCache.set(it.id, p); return p; }
+  const p = previewBlob(it).then(b=>URL.createObjectURL(b));
+  p.catch(()=>previewCache.delete(it.id));
+  previewCache.set(it.id, p);
+  // límite de memoria
+  while (previewCache.size > 24){
+    const [k, old] = previewCache.entries().next().value;
+    if (k===currentItem()?.id || S.compareIds.includes(k)) { previewCache.delete(k); previewCache.set(k, old); if (previewCache.size<=24) break; continue; }
+    previewCache.delete(k); old.then(u=>URL.revokeObjectURL(u)).catch(()=>{});
+  }
+  return p;
+}
+// Miniaturas con cola de concurrencia
+const thumbQueue = []; let thumbActive = 0;
+function getThumb(it){
+  if (thumbCache.has(it.id)) return thumbCache.get(it.id);
+  const p = new Promise((res, rej)=>{ thumbQueue.push({it, res, rej}); pumpThumbs(); });
+  thumbCache.set(it.id, p);
+  return p;
+}
+function pumpThumbs(){
+  while (thumbActive < 4 && thumbQueue.length){
+    const {it,res,rej} = thumbQueue.shift(); thumbActive++;
+    (async()=>{
+      const blob = await previewBlob(it);
+      const bmp = await createImageBitmap(blob, {resizeWidth:360, resizeQuality:'medium', imageOrientation:'from-image'}).catch(()=>createImageBitmap(blob));
+      const c = document.createElement('canvas');
+      const sc = Math.min(1, 360/bmp.width); c.width = Math.round(bmp.width*sc); c.height = Math.round(bmp.height*sc);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+      const tb = await new Promise(r=>c.toBlob(r,'image/jpeg',.8));
+      return URL.createObjectURL(tb);
+    })().then(res, e=>{ thumbCache.delete(it.id); rej(e); }).finally(()=>{ thumbActive--; pumpThumbs(); });
+  }
+}
+
+/* =========================================================
+   Visor con zoom y desplazamiento (Historia 3 y 5)
+   ========================================================= */
+class Viewer {
+  constructor(host){
+    this.host = host; host.classList.add('viewer');
+    this.img = new Image(); this.img.className='vimg'; this.img.draggable=false; this.img.alt='';
+    this.zl = document.createElement('div'); this.zl.className='zl';
+    this.fb = document.createElement('div'); this.fb.className='facebox';
+    host.append(this.img, this.fb, this.zl);
+    this.nw=0; this.nh=0; this.z=1; this.cx=.5; this.cy=.5; this.onChange=null; this.token=0;
+    new ResizeObserver(()=>this.render()).observe(host);
+    let pan=null;
+    host.addEventListener('pointerdown', e=>{
+      if (this.z<=1.001 || e.button!==0) return;
+      e.stopPropagation(); host.setPointerCapture(e.pointerId);
+      pan={x:e.clientX, y:e.clientY, cx:this.cx, cy:this.cy}; host.classList.add('panning');
+    });
+    host.addEventListener('pointermove', e=>{
+      if (!pan) return;
+      const s=this.scale; this.cx = pan.cx-(e.clientX-pan.x)/(this.nw*s); this.cy = pan.cy-(e.clientY-pan.y)/(this.nh*s);
+      this.render(); this.emit();
+    });
+    const endPan=()=>{ pan=null; host.classList.remove('panning'); };
+    host.addEventListener('pointerup', endPan); host.addEventListener('pointercancel', endPan);
+    host.addEventListener('dblclick', e=>{ e.preventDefault(); this.toggleAt(e.clientX, e.clientY); });
+    host.addEventListener('wheel', e=>{
+      if (!this.nw) return; e.preventDefault();
+      this.zoomAround(e.clientX, e.clientY, clamp(this.z*Math.exp(-e.deltaY*0.0018), 1, this.maxZ));
+    }, {passive:false});
+  }
+  get rect(){ return this.host.getBoundingClientRect(); }
+  get fit(){ const r=this.rect; return this.nw&&r.width ? Math.min(r.width/this.nw, r.height/this.nh) : 1; }
+  get scale(){ return this.fit*this.z; }
+  get oneToOne(){ return Math.max(2, 1/this.fit); }
+  get maxZ(){ return Math.max(6, 3/this.fit); }
+  async load(url){
+    const tk = ++this.token;
+    const im = new Image(); im.src = url;
+    try{ await im.decode(); }catch{}
+    if (tk!==this.token) return false;
+    this.img.src = url; this.nw = im.naturalWidth; this.nh = im.naturalHeight;
+    this.img.style.width = this.nw+'px'; this.img.style.height = this.nh+'px';
+    this.fb.style.display='none'; this.face=null;
+    this.z=1; this.cx=.5; this.cy=.5; this.render();
+    return true;
+  }
+  clear(){ this.token++; this.img.removeAttribute('src'); this.nw=0; this.fb.style.display='none'; }
+  clampC(){
+    const r=this.rect, s=this.scale, w=this.nw*s, h=this.nh*s;
+    if (w<=r.width+0.5) this.cx=.5; else { const m=r.width/2/w; this.cx=clamp(this.cx,m,1-m); }
+    if (h<=r.height+0.5) this.cy=.5; else { const m=r.height/2/h; this.cy=clamp(this.cy,m,1-m); }
+  }
+  render(){
+    if (!this.nw) return;
+    this.clampC();
+    const r=this.rect, s=this.scale;
+    this.left = r.width/2 - this.cx*this.nw*s; this.top = r.height/2 - this.cy*this.nh*s;
+    this.img.style.transform = `translate(${this.left}px,${this.top}px) scale(${s})`;
+    this.host.classList.toggle('zoomed', this.z>1.001);
+    this.zl.textContent = Math.round(s*100)+'%';
+    if (this.face && this.showFace){
+      const f=this.face; Object.assign(this.fb.style,{display:'block', left:(this.left+f.x*this.nw*s)+'px', top:(this.top+f.y*this.nh*s)+'px', width:(f.w*this.nw*s)+'px', height:(f.h*this.nh*s)+'px'});
+    } else this.fb.style.display='none';
+  }
+  emit(){ this.onChange && this.onChange(this.z, this.cx, this.cy); }
+  set(z,cx,cy){ this.z=z; this.cx=cx; this.cy=cy; this.render(); }
+  toImage(clientX, clientY){ const r=this.rect, s=this.scale; return {ix:(clientX-r.left-this.left)/(this.nw*s), iy:(clientY-r.top-this.top)/(this.nh*s)}; }
+  zoomAround(clientX, clientY, nz){
+    const {ix,iy}=this.toImage(clientX,clientY); const r=this.rect;
+    const s2=this.fit*nz;
+    this.z=nz; this.cx=ix-(clientX-r.left-r.width/2)/(this.nw*s2); this.cy=iy-(clientY-r.top-r.height/2)/(this.nh*s2);
+    this.render(); this.emit();
+  }
+  zoomTo(ix,iy,z){ this.z=z; this.cx=ix; this.cy=iy; this.render(); this.emit(); }
+  reset(){ this.showFace=false; this.zoomTo(.5,.5,1); }
+  toggleAt(clientX, clientY){
+    if (!this.nw) return;
+    if (this.z>1.001) return this.reset();
+    const {ix,iy}=this.toImage(clientX,clientY);
+    this.zoomTo(clamp(ix,0,1), clamp(iy,0,1), this.oneToOne);
+  }
+  toggleCenter(){ if (this.z>1.001) this.reset(); else this.zoomTo(.5,.5,this.oneToOne); }
+  async zoomToFace(){
+    if (!this.nw) return false;
+    const tk=this.token;
+    const face = await detectFace(this.img);
+    if (tk!==this.token) return false;
+    if (!face){ return false; }
+    this.face = face; this.showFace = true;
+    const r=this.rect;
+    // que el rostro ocupe ~55% del alto visible, centrado un poco por encima del centro (zona de los ojos)
+    let z = (r.height*0.55)/(face.h*this.nh*this.fit);
+    z = clamp(z, 1.6, this.maxZ);
+    this.zoomTo(face.x+face.w/2, face.y+face.h*0.42, z);
+    return true;
+  }
+}
+
+/* Detección de rostros: FaceDetector nativo si existe, si no face-api (se descarga solo la primera vez) */
+let faceApiP = null;
+const faceCache = new Map();
+async function loadFaceApi(){
+  if (!faceApiP){
+    faceApiP = (async()=>{
+      const base='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/';
+      const fa = await import(base+'dist/face-api.esm.js');
+      await fa.nets.tinyFaceDetector.loadFromUri(base+'model/');
+      return fa;
+    })();
+    faceApiP.catch(()=>{ faceApiP=null; });
+  }
+  return faceApiP;
+}
+async function detectFace(img){
+  const key = img.src;
+  if (faceCache.has(key)) return faceCache.get(key);
+  // reducir la imagen para detectar rápido
+  const W = 800, sc = Math.min(1, W/Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas'); c.width=Math.round(img.naturalWidth*sc); c.height=Math.round(img.naturalHeight*sc);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  let boxes = null;
+  if ('FaceDetector' in window){
+    try{ const fd=new FaceDetector({fastMode:true, maxDetectedFaces:6}); boxes=(await fd.detect(c)).map(f=>f.boundingBox); }catch{ boxes=null; }
+  }
+  if (!boxes || !boxes.length){
+    try{
+      toast('Buscando rostro…');
+      const fa = await loadFaceApi();
+      const det = await fa.detectAllFaces(c, new fa.TinyFaceDetectorOptions({inputSize:416, scoreThreshold:.35}));
+      boxes = det.map(d=>d.box);
+    }catch(e){ console.warn('face-api', e); }
+  }
+  let res = null;
+  if (boxes && boxes.length){
+    const b = boxes.sort((a,b)=>b.width*b.height-a.width*a.height)[0];
+    res = {x:b.x/c.width, y:b.y/c.height, w:b.width/c.width, h:b.height/c.height};
+  }
+  faceCache.set(key, res);
+  return res;
+}
+
+/* =========================================================
+   Filtros y biblioteca
+   ========================================================= */
+function passFilter(it){
+  const f=S.filter;
+  if (f.format==='raw' && !it.raw) return false;
+  if (f.format==='jpg' && !it.jpg) return false;
+  if (f.status!=='all' && it.status!==f.status) return false;
+  if (f.tag==='__none' && it.tag) return false;
+  if (f.tag && f.tag!=='__none' && it.tag!==f.tag) return false;
+  return true;
+}
+function filtered(){ return S.items.filter(passFilter); }
+
+let io;
+function renderLibrary(){
+  const grid=$('#grid'); const list=filtered();
+  $('#libEmpty').style.display = S.items.length ? 'none' : '';
+  $('#libbar').style.display = S.items.length ? '' : 'none';
+  grid.style.display = S.items.length ? '' : 'none';
+  $('#libCount').textContent = `${list.length} de ${S.items.length} fotos`;
+  $('#checkInfo').textContent = S.checked.size ? `${S.checked.size} marcadas (números 1-9 para etiquetarlas)` : 'Marca fotos con la casilla para compararlas o etiquetarlas';
+  $('#btnCompareChecked').disabled = S.checked.size<1;
+  const nDis=S.items.filter(i=>i.status==='discarded').length;
+  $('#btnClean').style.display = nDis ? '' : 'none';
+  $('#btnClean').textContent = `🗑 Limpiar descartadas (${nDis})`;
+  if (io) io.disconnect();
+  io = new IntersectionObserver(ents=>{
+    for (const e of ents){ if (!e.isIntersecting) continue; const el=e.target; io.unobserve(el);
+      const it=itemById(+el.dataset.id); if (!it) continue;
+      getThumb(it).then(u=>{ el.querySelector('.th').style.backgroundImage=`url("${u}")`; el.querySelector('.th').textContent=''; })
+        .catch(()=>{ el.querySelector('.th').textContent='sin vista previa'; });
+    }
+  }, {root:grid, rootMargin:'400px'});
+  const frag=document.createDocumentFragment();
+  for (const it of list){
+    const el=document.createElement('div');
+    el.className=`card ${it.status} ${S.checked.has(it.id)?'checked':''}`; el.dataset.id=it.id;
+    const t=tagById(it.tag);
+    el.innerHTML = `<div class="th">…</div><div class="chk" data-check="${it.id}">${S.checked.has(it.id)?'✓':''}</div>
+      <div class="st">${it.status==='selected'?'✓':it.status==='discarded'?'✕':''}</div>
+      <div class="meta">${t?`<span class="dot" style="background:${t.color}" title="${esc(t.name)}"></span>`:''}<span class="nm" title="${esc(itemName(it))}">${esc(itemName(it))}</span>${badges(it)}</div>`;
+    if (!it.status || it.status==='pending') el.querySelector('.st').style.display='none';
+    frag.appendChild(el); io.observe(el);
+  }
+  grid.replaceChildren(frag);
+}
+
+$('#grid').addEventListener('click', e=>{
+  const ul=e.target.closest('[data-unlink]'); if (ul){ e.stopPropagation(); unlink(+ul.dataset.unlink); return; }
+  const ck=e.target.closest('[data-check]'); if (ck){ toggleCheck(+ck.dataset.check); return; }
+  const card=e.target.closest('.card'); if (!card) return;
+  if (e.shiftKey || e.ctrlKey || e.metaKey){ toggleCheck(+card.dataset.id); return; }
+  openReview(+card.dataset.id);
+});
+function toggleCheck(id){
+  if (S.checked.has(id)) S.checked.delete(id);
+  else { if (S.checked.size>=4 && !confirm('Solo se pueden comparar 4 fotos a la vez. ¿Marcar más igualmente (para etiquetar)?')) return; S.checked.add(id); }
+  renderLibrary();
+}
+$('#btnCheckClear').onclick=()=>{ S.checked.clear(); renderLibrary(); };
+$('#btnCompareChecked').onclick=()=>{ const ids=[...S.checked].slice(0,4); if (S.checked.size>4) toast('Se compararán las primeras 4 marcadas'); openCompare(ids); };
+$('#btnReviewHere').onclick=()=>{ const l=filtered(); if (!l.length) return toast('No hay fotos con estos filtros'); const p=l.find(i=>i.status==='pending'); openReview((p||l[0]).id); };
+
+/* =========================================================
+   Etiquetas (Historia 4)
+   ========================================================= */
+function renderTags(){
+  const ed=$('#tagEditor'); ed.innerHTML='';
+  S.tags.forEach((t,i)=>{
+    const row=document.createElement('div'); row.className='tagrow';
+    row.innerHTML=`<kbd style="text-align:center">${i<9?i+1:'·'}</kbd><input type="color" value="${t.color}"><input type="text" value="${esc(t.name)}" maxlength="40"><button class="del" title="Eliminar etiqueta">✕</button>`;
+    const [_, col, nm, del] = row.children;
+    col.oninput=()=>{ t.color=col.value; save('criba.tags',S.tags); renderTagFilters(); refreshTagViews(); };
+    nm.oninput=()=>{ t.name=nm.value||'Sin nombre'; save('criba.tags',S.tags); renderTagFilters(); };
+    nm.onchange=()=>refreshTagViews();
+    del.onclick=()=>{
+      const used=S.items.filter(x=>x.tag===t.id).length;
+      if (used && !confirm(`"${t.name}" está en ${used} fotos. ¿Eliminarla?`)) return;
+      S.items.forEach(x=>{ if (x.tag===t.id) x.tag=null; });
+      S.tags.splice(i,1); if (S.filter.tag===t.id) S.filter.tag=null;
+      save('criba.tags',S.tags); persistDecisions(); render();
+    };
+    ed.appendChild(row);
+  });
+  renderTagFilters();
+}
+function renderTagFilters(){
+  const box=$('#fTags'); box.innerHTML='';
+  const mk=(id,label,color,count)=>{ const c=document.createElement('span'); c.className='chip'+(S.filter.tag===id?' on':'');
+    c.innerHTML=(color?`<span class="dot" style="background:${color}"></span>`:'')+esc(label)+` <span class="small">${count}</span>`;
+    c.onclick=()=>{ S.filter.tag = S.filter.tag===id?null:id; refreshReviewList(true); render(); }; box.appendChild(c); };
+  mk(null,'Cualquiera',null,S.items.length);
+  for (const t of S.tags) mk(t.id,t.name,t.color,S.items.filter(i=>i.tag===t.id).length);
+  mk('__none','Sin etiqueta','#555',S.items.filter(i=>!i.tag).length);
+}
+function refreshTagViews(){ if (S.view==='library') renderLibrary(); if (S.view==='review') renderReviewInfo(); if (S.view==='compare') renderCompareBars(); }
+$('#btnAddTag').onclick=()=>{
+  const palette=['#ff8a3d','#9b6cff','#22c3d6','#e5484d','#a3d977','#ffffff'];
+  S.tags.push({id:'t'+Date.now().toString(36), name:'Nueva etiqueta', color:palette[S.tags.length%palette.length]});
+  save('criba.tags',S.tags); renderTags();
+  const inputs=$$('#tagEditor input[type=text]'); inputs.at(-1)?.select();
+};
+function setTag(it, tagId, {toggle=true}={}){
+  const prev={status:it.status, tag:it.tag};
+  const next = (toggle && it.tag===tagId) ? null : tagId;
+  if (next===it.tag) return;
+  pushUndo([{id:it.id, prev}]);
+  it.tag = next; persistDecisions();
+  const t=tagById(next); toast(t?`Etiqueta: ${t.name}`:'Etiqueta quitada');
+}
+
+/* =========================================================
+   Deshacer
+   ========================================================= */
+function pushUndo(changes, extra={}){ S.undo.push({changes, reviewIdx:S.reviewIdx, view:S.view, ...extra}); if (S.undo.length>500) S.undo.shift(); }
+function undo(){
+  const u=S.undo.pop(); if (!u){ toast('Nada que deshacer'); return; }
+  for (const c of u.changes){ const it=itemById(c.id); if (it){ it.status=c.prev.status; it.tag=c.prev.tag; } }
+  if (u.compareIds) S.compareIds = u.compareIds;
+  persistDecisions();
+  if (S.view==='review' && u.view==='review'){
+    const id=u.changes[0]?.id; const i=S.reviewList.indexOf(id);
+    S.reviewIdx = i>=0 ? i : u.reviewIdx; showReview();
+  }
+  toast('↶ Deshecho'); renderSoft();
+}
+
+/* =========================================================
+   Revisión deslizando (Historia 2)
+   ========================================================= */
+const rvViewer = new Viewer($('#rvViewer'));
+rvViewer.host.style.position='absolute'; rvViewer.host.style.inset='0';
+
+function refreshReviewList(keepCurrent){
+  const cur = currentItem()?.id;
+  S.reviewList = filtered().map(i=>i.id);
+  if (keepCurrent && cur){ const i=S.reviewList.indexOf(cur); S.reviewIdx = i>=0?i:Math.min(S.reviewIdx, S.reviewList.length); }
+}
+function currentItem(){ return itemById(S.reviewList[S.reviewIdx]); }
+function openReview(id){
+  S.reviewList = filtered().map(i=>i.id);
+  let i = id!=null ? S.reviewList.indexOf(id) : -1;
+  if (i<0) i = Math.max(0, S.reviewList.findIndex(x=>itemById(x).status==='pending'));
+  S.reviewIdx = i; setView('review');
+}
+async function showReview(){
+  closeTagMenu();
+  const it=currentItem(); const card=$('#swcard');
+  card.classList.remove('anim'); card.style.transform=''; card.style.opacity='';
+  setStamps(0,0);
+  if (!it){
+    rvViewer.clear(); card.style.display='none';
+    const e=$('#rvEmpty'); e.style.display='flex';
+    const sel=S.items.filter(i=>i.status==='selected').length, dis=S.items.filter(i=>i.status==='discarded').length, pen=S.items.filter(i=>i.status==='pending').length;
+    e.innerHTML = S.items.length ? `<h2>🎉 Terminaste esta lista</h2><p>${sel} seleccionadas · ${dis} descartadas · ${pen} sin revisar</p>
+      <div class="row" style="justify-content:center">${pen?'<button id="rvGoPending">Revisar las pendientes</button>':''}<button class="primary" id="rvGoExport">💾 Guardar selección</button></div>`
+      : `<h2>No hay fotos</h2><p>Importa una carpeta primero.</p>`;
+    $('#rvGoExport')?.addEventListener('click', openExport);
+    $('#rvGoPending')?.addEventListener('click', ()=>{ S.filter.status='pending'; syncFilterButtons(); openReview(); });
+    renderReviewInfo(); return;
+  }
+  $('#rvEmpty').style.display='none'; card.style.display='';
+  renderReviewInfo();
+  $('#rvLoading').style.display='flex';
+  try{
+    const url=await getPreview(it);
+    if (currentItem()!==it) return;
+    await rvViewer.load(url);
+    if (currentItem()===it) $('#rvLoading').style.display='none';
+  }catch(e){
+    if (currentItem()!==it) return;
+    rvViewer.clear(); $('#rvLoading').innerHTML=`<div style="text-align:center">⚠ ${esc(e.message)}<br><span class="small">Puedes decidir igualmente con las flechas.</span></div>`;
+    setTimeout(()=>{ if (currentItem()===it) {} },0);
+  }
+  // precargar las siguientes
+  for (let k=1;k<=3;k++){ const n=itemById(S.reviewList[S.reviewIdx+k]); if (n) getPreview(n).catch(()=>{}); }
+}
+function renderReviewInfo(){
+  const it=currentItem();
+  $('#rvName').textContent = it?itemName(it):'—';
+  $('#rvBadges').innerHTML = it?badges(it):'';
+  $('#rvTag').innerHTML = it&&it.tag?tagHTML(it.tag):'';
+  const st = it? (it.status==='selected'?' · <b style="color:var(--keep)">Seleccionada</b>':it.status==='discarded'?' · <b style="color:var(--drop)">Descartada</b>':'') : '';
+  $('#rvPos').innerHTML = S.reviewList.length ? `${Math.min(S.reviewIdx+1,S.reviewList.length)} / ${S.reviewList.length}${st}` : '';
+  $('#rvLoading').innerHTML='<div class="spinner"></div>';
+  renderStats();
+}
+$('#rvBadges').addEventListener('click', e=>{ const u=e.target.closest('[data-unlink]'); if (u) unlink(+u.dataset.unlink); });
+
+function decide(status){
+  const it=currentItem(); if (!it) return;
+  pushUndo([{id:it.id, prev:{status:it.status, tag:it.tag}}]);
+  it.status=status; persistDecisions();
+  const card=$('#swcard'); card.classList.add('anim');
+  card.style.transform = `translateX(${status==='selected'?'':'-'}130%) rotate(${status==='selected'?18:-18}deg)`;
+  card.style.opacity='0';
+  setStamps(status==='selected'?1:-1, 0);
+  S.reviewIdx++;
+  setTimeout(()=>showReview(), 170);
+  renderStats();
+}
+function step(d){
+  // saltar a la anterior / siguiente sin decidir
+  let i=S.reviewIdx+d;
+  while (i>=0 && i<S.reviewList.length && itemById(S.reviewList[i]).status!=='pending') i+=d;
+  if (i<0||i>=S.reviewList.length) i=clamp(S.reviewIdx+d,0,Math.max(0,S.reviewList.length-1));
+  S.reviewIdx=i; showReview();
+}
+$('#rvPrev').onclick=()=>{ S.reviewIdx=Math.max(0,S.reviewIdx-1); showReview(); };
+$('#rvNext').onclick=()=>{ S.reviewIdx=Math.min(S.reviewList.length,S.reviewIdx+1); showReview(); };
+$('#rvKeep').onclick=()=>decide('selected');
+$('#rvDrop').onclick=()=>decide('discarded');
+$('#rvTagBtn').onclick=()=>openTagMenu();
+$('#rvFace').onclick=()=>faceZoom(true);
+$('#rvSimilar').onclick=()=>compareSimilar();
+
+async function faceZoom(explicit){
+  const ok = await rvViewer.zoomToFace();
+  if (!ok){
+    if (explicit) toast('No encontré un rostro: haz doble clic donde quieras acercar');
+    rvViewer.zoomTo(.5,.4,rvViewer.oneToOne);
+  }
+}
+function backToLibrary(){
+  const id=currentItem()?.id;
+  rvViewer.reset(); setView('library');
+  // dejar a la vista la foto donde ibas
+  const el=id && document.querySelector(`.card[data-id="${id}"]`);
+  if (el){ el.scrollIntoView({block:'center'}); el.animate([{boxShadow:'0 0 0 3px var(--accent)'},{boxShadow:'0 0 0 0 transparent'}],{duration:1200}); }
+}
+function zoomKey(){
+  if (rvViewer.z>1.001) return rvViewer.reset();
+  if ($('#optFace').checked) faceZoom(false); else rvViewer.toggleCenter();
+}
+
+/* Gestos de deslizar */
+function setStamps(dx, dy){
+  const [k,d,t]=$$('#swcard .stamp');
+  k.style.opacity = clamp(dx/120,0,1); d.style.opacity = clamp(-dx/120,0,1);
+  t.style.opacity = Math.abs(dy)>Math.abs(dx) ? clamp(-dy/120,0,1) : 0;
+}
+(function(){
+  const card=$('#swcard'); let g=null;
+  card.addEventListener('pointerdown', e=>{
+    if (e.button!==0 || rvViewer.z>1.001 || !currentItem()) return;
+    g={x:e.clientX, y:e.clientY, id:e.pointerId, moved:false}; card.classList.remove('anim');
+  });
+  window.addEventListener('pointermove', e=>{
+    if (!g || e.pointerId!==g.id) return;
+    const dx=e.clientX-g.x, dy=e.clientY-g.y;
+    if (!g.moved && Math.hypot(dx,dy)<8) return;
+    if (!g.moved){ g.moved=true; try{card.setPointerCapture(g.id);}catch{} }
+    card.style.transform=`translate(${dx}px,${Math.min(dy,40)}px) rotate(${dx/20}deg)`;
+    setStamps(dx, dy);
+  });
+  const end=e=>{
+    if (!g || e.pointerId!==g.id) return;
+    const dx=e.clientX-g.x, dy=e.clientY-g.y, moved=g.moved; g=null;
+    if (!moved) return;
+    const W=card.getBoundingClientRect().width, th=Math.min(140, W*0.2);
+    if (dx>th && Math.abs(dx)>Math.abs(dy)) return decide('selected');
+    if (dx<-th && Math.abs(dx)>Math.abs(dy)) return decide('discarded');
+    card.classList.add('anim'); card.style.transform=''; setStamps(0,0);
+    if (dy<-th && Math.abs(dy)>Math.abs(dx)) openTagMenu();
+  };
+  window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+})();
+
+/* Menú de etiquetas (deslizar hacia arriba / flecha arriba) */
+function openTagMenu(){
+  const it=currentItem(); if (!it) return;
+  const m=$('#tagMenu');
+  m.innerHTML = `<div style="font-weight:600;margin-bottom:10px">Etiqueta para ${esc(itemName(it))}</div>` +
+    S.tags.map((t,i)=>`<button data-tag="${t.id}" class="${it.tag===t.id?'cur':''}"><kbd>${i<9?i+1:'·'}</kbd><span class="dot" style="background:${t.color}"></span>${esc(t.name)}</button>`).join('') +
+    `<button data-tag=""><kbd>0</kbd>Quitar etiqueta</button><div class="small" style="margin-top:6px">Esc para cerrar</div>`;
+  m.classList.add('on');
+}
+function closeTagMenu(){ $('#tagMenu').classList.remove('on'); }
+$('#tagMenu').addEventListener('click', e=>{
+  const b=e.target.closest('[data-tag]'); if (!b) return;
+  const it=currentItem(); if (it){ setTag(it, b.dataset.tag||null, {toggle:false}); renderReviewInfo(); }
+  closeTagMenu();
+});
+
+/* Similares: fotos tomadas casi al mismo tiempo */
+function compareSimilar(){
+  const it=currentItem(); if (!it) return;
+  const list=S.reviewList.map(itemById); const i=S.reviewIdx;
+  const group=[it]; const GAP=3000;
+  for (let k=i+1;k<list.length && group.length<4;k++){ if (list[k].time-group.at(-1).time<=GAP) group.push(list[k]); else break; }
+  for (let k=i-1;k>=0 && group.length<4;k--){ if (group[0].time-list[k].time<=GAP) group.unshift(list[k]); else break; }
+  if (group.length<2){ const nx=list.slice(i,i+4).filter(Boolean); toast('No hay fotos tomadas en el mismo instante: comparo con las siguientes'); openCompare(nx.map(x=>x.id), 'review'); return; }
+  openCompare(group.map(x=>x.id), 'review');
+}
+
+/* =========================================================
+   Comparar (Historia 5)
+   ========================================================= */
+let cmpViewers=[]; let cmpFrom='library'; let syncing=false;
+function openCompare(ids, from){ S.compareIds=ids.slice(0,4); cmpFrom=from||S.view; setView('compare'); }
+function renderCompare(){
+  const g=$('#cmpGrid'); const ids=S.compareIds.filter(id=>itemById(id));
+  S.compareIds=ids;
+  $('#cmpEmpty').style.display=ids.length?'none':''; g.style.display=ids.length?'':'none';
+  g.className='cmp-grid n'+ids.length; g.innerHTML=''; cmpViewers=[];
+  ids.forEach((id)=>{
+    const it=itemById(id);
+    const pane=document.createElement('div'); pane.className='pane'; pane.dataset.id=id;
+    const vh=document.createElement('div'); pane.appendChild(vh);
+    const bar=document.createElement('div'); bar.className='pbar'; pane.appendChild(bar);
+    g.appendChild(pane);
+    const v=new Viewer(vh); v.itemId=id; cmpViewers.push(v);
+    v.onChange=(z,cx,cy)=>{ if (syncing||!$('#optSync').checked) return; syncing=true; cmpViewers.forEach(o=>{ if (o!==v) o.set(z,cx,cy); }); syncing=false; };
+    getPreview(it).then(u=>v.load(u)).then(()=>{ const m=cmpViewers.find(o=>o!==v && o.nw); if (m && $('#optSync').checked) v.set(m.z,m.cx,m.cy); }).catch(e=>{ vh.innerHTML=`<div class="loading">⚠ ${esc(e.message)}</div>`; });
+  });
+  renderCompareBars(); updateCmpCount();
+}
+function renderCompareBars(){
+  $$('#cmpGrid .pane').forEach(p=>{
+    const it=itemById(+p.dataset.id); if (!it) return;
+    p.classList.toggle('selected', it.status==='selected');
+    const t=tagById(it.tag);
+    p.querySelector('.pbar').innerHTML = `${t?`<span class="dot" style="background:${t.color}" title="${esc(t.name)}"></span>`:''}<span class="nm">${esc(itemName(it))}</span>${badges(it)}
+      <button class="keep" data-act="keep">${it.status==='selected'?'✓ Conservada':'✓ Conservar'}</button><button class="drop" data-act="drop">✕ Descartar</button>`;
+  });
+}
+$('#cmpGrid').addEventListener('click', e=>{
+  const b=e.target.closest('[data-act]'); const p=e.target.closest('.pane'); if (!b||!p) return;
+  const it=itemById(+p.dataset.id);
+  const u=e.target.closest('[data-unlink]'); if (u){ unlink(+u.dataset.unlink); return; }
+  if (b.dataset.act==='keep'){ pushUndo([{id:it.id, prev:{status:it.status, tag:it.tag}}]); it.status='selected'; persistDecisions(); renderCompareBars(); renderStats(); }
+  if (b.dataset.act==='drop'){
+    pushUndo([{id:it.id, prev:{status:it.status, tag:it.tag}}], {compareIds:[...S.compareIds]});
+    it.status='discarded'; persistDecisions();
+    // conservar el zoom actual en las que quedan
+    const st=cmpViewers.find(v=>v.itemId!==it.id && v.nw); const keep=st?[st.z,st.cx,st.cy]:null;
+    S.compareIds=S.compareIds.filter(x=>x!==it.id); renderCompare();
+    if (keep) setTimeout(()=>cmpViewers.forEach(v=>v.nw&&v.set(...keep)),60);
+    toast(`${itemName(it)} descartada · Ctrl+Z para recuperarla`); renderStats();
+  }
+});
+$('#cmpKeepRest').onclick=()=>{
+  const ch=S.compareIds.map(id=>itemById(id)).filter(it=>it.status!=='selected');
+  if (!ch.length) return;
+  pushUndo(ch.map(it=>({id:it.id, prev:{status:it.status, tag:it.tag}})));
+  ch.forEach(it=>it.status='selected'); persistDecisions(); renderCompareBars(); renderStats(); toast(`${ch.length} conservadas`);
+};
+$('#cmpBack').onclick=()=>{
+  if (cmpFrom==='review'){
+    // continuar después del grupo comparado
+    const last=Math.max(...S.compareIds.map(id=>S.reviewList.indexOf(id)), S.reviewIdx);
+    const cur=currentItem(); if (cur && cur.status!=='pending') S.reviewIdx=Math.max(S.reviewIdx, last+1);
+    setView('review');
+  } else setView('library');
+};
+function updateCmpCount(){ $('#cmpCount').textContent = S.compareIds.length?`(${S.compareIds.length})`:''; }
+
+/* =========================================================
+   Guardar / exportar (Historia 6)
+   ========================================================= */
+function selectedItems(){ return S.items.filter(i=>i.status==='selected'); }
+function sanitize(n){ return n.replace(/[\\/:*?"<>|]+/g,'_').trim()||'Sin nombre'; }
+function openExport(){
+  const sel=selectedItems();
+  if (!sel.length){ toast('Aún no has seleccionado ninguna foto'); return; }
+  const d=new Date(); $('#exName').value=`Seleccion_${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const tagged=sel.filter(i=>i.tag).length;
+  $('#exByTag').checked = tagged>0; $('#exByTag').disabled = tagged===0;
+  $('#exTagInfo').textContent = tagged ? `${tagged} de ${sel.length} fotos tienen etiqueta. Las demás van a "Sin etiqueta".` : 'No usaste etiquetas: todo va a una sola carpeta.';
+  $('#optMove').style.display = HAS_FS && S.fsMode ? '' : 'none';
+  if (!(HAS_FS && S.fsMode)) document.querySelector('[name=exMode][value=copy]').checked=true;
+  $('#exWarn').innerHTML = HAS_FS && S.fsMode ? '' : `<div class="warnbar" style="margin-bottom:12px">Tu navegador no permite escribir carpetas directamente: se descargará un archivo ZIP con las carpetas dentro. Para guardar directo en disco o mover archivos usa Chrome o Edge.</div>`;
+  $('#exGo').textContent = HAS_FS && S.fsMode ? 'Elegir destino y guardar' : 'Descargar ZIP';
+  $('#exProg').style.display='none'; $('#exStatus').textContent=''; $('#exGo').disabled=false;
+  updateExportPreview();
+  $('#mExport').classList.add('on');
+}
+function exportPlan(){
+  const fmt=document.querySelector('[name=exFmt]:checked').value, byTag=$('#exByTag').checked;
+  const jobs=[];
+  for (const it of selectedItems()){
+    const folder = byTag ? sanitize(tagById(it.tag)?.name || 'Sin etiqueta') : '';
+    const recs=[]; if ((fmt==='both'||fmt==='raw') && it.raw) recs.push(it.raw); if ((fmt==='both'||fmt==='jpg') && it.jpg) recs.push(it.jpg);
+    for (const r of recs) jobs.push({it, rec:r, folder});
+  }
+  return jobs;
+}
+function updateExportPreview(){
+  const jobs=exportPlan(); const size=jobs.reduce((a,j)=>a+j.rec.size,0);
+  const folders=[...new Set(jobs.map(j=>j.folder).filter(Boolean))];
+  const missing=selectedItems().length-new Set(jobs.map(j=>j.it.id)).size;
+  $('#exPreview').innerHTML = `Se guardarán <b>${jobs.length}</b> archivos (${fmtBytes(size)})${folders.length?` en ${folders.length} carpetas: ${folders.map(esc).join(', ')}`:''}.`+
+    (missing?`<br><span style="color:var(--warn)">${missing} fotos seleccionadas no tienen el formato elegido y no se guardarán.</span>`:'');
+}
+$('#mExport').addEventListener('change', updateExportPreview);
+$('#exCancel').onclick=()=>$('#mExport').classList.remove('on');
+$('#exGo').onclick=async()=>{
+  const jobs=exportPlan(); if (!jobs.length) return toast('No hay archivos para guardar con esas opciones');
+  const mode=document.querySelector('[name=exMode]:checked').value;
+  const name=sanitize($('#exName').value);
+  const prog=$('#exProg'), bar=prog.firstElementChild, status=$('#exStatus');
+  let ok=0, fail=[];
+  try{
+    if (HAS_FS && S.fsMode){
+      const dest=await window.showDirectoryPicker({id:'criba-export', mode:'readwrite'});
+      if (mode==='move'){
+        for (const root of S.roots){ const p=await root.requestPermission({mode:'readwrite'}); if (p!=='granted') throw new Error('Sin permiso para mover los originales'); }
+      }
+      $('#exGo').disabled=true; prog.style.display='';
+      const out=await dest.getDirectoryHandle(name,{create:true});
+      const dirs=new Map();
+      for (let k=0;k<jobs.length;k++){
+        const j=jobs[k]; status.textContent=`${mode==='move'?'Moviendo':'Copiando'} ${j.rec.name} (${k+1}/${jobs.length})`;
+        try{
+          let d=out; if (j.folder){ if (!dirs.has(j.folder)) dirs.set(j.folder, await out.getDirectoryHandle(j.folder,{create:true})); d=dirs.get(j.folder); }
+          let moved=false;
+          if (mode==='move' && j.rec.handle.move){ try{ await j.rec.handle.move(d); moved=true; }catch{} }
+          if (!moved){
+            const fh=await d.getFileHandle(j.rec.name,{create:true}); const w=await fh.createWritable();
+            const f=await j.rec.handle.getFile(); await w.write(f); await w.close();
+            if (mode==='move') await j.rec.parent.removeEntry(j.rec.name);
+          }
+          ok++;
+        }catch(e){ console.error(e); fail.push(j.rec.name+': '+e.message); }
+        bar.style.width=((k+1)/jobs.length*100)+'%';
+      }
+    } else {
+      $('#exGo').disabled=true; prog.style.display=''; status.textContent='Preparando ZIP…';
+      const JSZip=await loadJSZip(); const zip=new JSZip(); const root=zip.folder(name);
+      for (const j of jobs){ (j.folder?root.folder(j.folder):root).file(j.rec.name, j.rec.file, {binary:true}); ok++; }
+      const blob=await zip.generateAsync({type:'blob', compression:'STORE', streamFiles:true}, m=>{ bar.style.width=m.percent+'%'; status.textContent=`Comprimiendo… ${Math.round(m.percent)}%`; });
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name+'.zip'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    }
+  }catch(e){
+    if (e.name==='AbortError'){ $('#exGo').disabled=false; return; }
+    console.error(e); status.textContent='Error: '+e.message; $('#exGo').disabled=false; return;
+  }
+  $('#mExport').classList.remove('on');
+  showSummary({ok, fail, jobs, mode, name});
+};
+let jszipP;
+function loadJSZip(){
+  if (!jszipP) jszipP=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload=()=>res(window.JSZip); s.onerror=()=>{ jszipP=null; rej(new Error('No se pudo cargar el compresor ZIP (¿sin internet?)')); }; document.head.appendChild(s); });
+  return jszipP;
+}
+function showSummary({ok, fail, jobs, mode, name}){
+  const sel=selectedItems(), dis=S.items.filter(i=>i.status==='discarded'), pen=S.items.filter(i=>i.status==='pending');
+  const disSize=dis.reduce((a,i)=>a+itemSize(i),0), selSize=jobs.reduce((a,j)=>a+j.rec.size,0);
+  const folders={}; for (const j of jobs) folders[j.folder||'(raíz)']=(folders[j.folder||'(raíz)']||0)+1;
+  $('#sumBody').innerHTML = `
+    <p>${mode==='move'?'Se movieron':'Se copiaron'} <b>${ok}</b> archivos a <b>${esc(name)}</b>.</p>
+    <div class="sumgrid">
+      <div class="sumbox"><div class="small">Fotos conservadas</div><div class="n" style="color:var(--keep)">${sel.length}</div><div class="small">${fmtBytes(selSize)} guardados</div></div>
+      <div class="sumbox"><div class="small">Fotos descartadas</div><div class="n" style="color:var(--drop)">${dis.length}</div><div class="small">ocupaban <b style="color:var(--text)">${fmtBytes(disSize)}</b> que ya no necesitas</div></div>
+    </div>
+    ${pen.length?`<p class="small">${pen.length} fotos quedaron sin revisar (${fmtBytes(pen.reduce((a,i)=>a+itemSize(i),0))}).</p>`:''}
+    <p class="small">Carpetas: ${Object.entries(folders).map(([k,v])=>`${esc(k)} (${v})`).join(' · ')}</p>
+    ${fail.length?`<div class="warnbar">${fail.length} archivos fallaron:<br>${fail.slice(0,8).map(esc).join('<br>')}</div>`:''}`;
+  $('#mSummary h2').textContent='✅ Listo';
+  $('#mSummary').classList.add('on');
+}
+$('#sumClose').onclick=()=>$('#mSummary').classList.remove('on');
+$('#btnExport').onclick=openExport;
+
+/* =========================================================
+   Navegación general
+   ========================================================= */
+function setView(v){
+  S.view=v;
+  $$('#tabs button').forEach(b=>b.classList.toggle('on', b.dataset.view===v));
+  $$('section.view').forEach(s=>s.classList.toggle('on', s.id==='v-'+v));
+  if (v==='library') renderLibrary();
+  if (v==='review'){ if (!S.reviewList.length) refreshReviewList(); showReview(); }
+  if (v==='compare') renderCompare();
+}
+$('#tabs').addEventListener('click', e=>{ const b=e.target.closest('button'); if (!b) return; if (b.dataset.view==='review' && S.view!=='review'){ refreshReviewList(true); } setView(b.dataset.view); });
+function renderStats(){
+  const n=S.items.length, s=S.items.filter(i=>i.status==='selected').length, d=S.items.filter(i=>i.status==='discarded').length;
+  const raw=S.items.filter(i=>i.raw).length, jpg=S.items.filter(i=>i.jpg).length;
+  $('#stats').innerHTML = n?`<span><b>${n}</b> fotos (${raw} RAW · ${jpg} JPG)</span><span style="color:var(--keep)"><b>${s}</b> ✓</span><span style="color:var(--drop)"><b>${d}</b> ✕</span><span><b>${n-s-d}</b> sin revisar</span>`:'';
+  $('#btnExport').disabled = !s;
+}
+function renderSoft(){ renderStats(); renderTagFilters(); if (S.view==='library') renderLibrary(); if (S.view==='compare') renderCompare(); }
+function render(){ renderTags(); renderStats(); updateCmpCount(); if (S.view==='library') renderLibrary(); else if (S.view==='review') showReview(); else renderCompare(); }
+
+function syncFilterButtons(){
+  $$('#fFormat button').forEach(b=>b.classList.toggle('on', b.dataset.v===S.filter.format));
+  $$('#fStatus button').forEach(b=>b.classList.toggle('on', b.dataset.v===S.filter.status));
+}
+for (const [sel,key] of [['#fFormat','format'],['#fStatus','status']]){
+  $(sel).addEventListener('click', e=>{ const b=e.target.closest('button'); if (!b) return; S.filter[key]=b.dataset.v; syncFilterButtons(); refreshReviewList(true); render(); });
+}
+$('#optLink').onchange=e=>{ S.autoLink=e.target.checked; if (S.autoLink) relinkAll(); else { const pairs=S.items.filter(i=>i.raw&&i.jpg).map(i=>i.id); pairs.forEach(unlink); toast(`${pairs.length} pares desvinculados`);} };
+$('#btnRelink').onclick=()=>relinkAll(true);
+$('#btnImport').onclick=importWithPicker;
+$('#fileInput').onchange=e=>{ importFileList([...e.target.files]); e.target.value=''; };
+$('#btnHelp').onclick=()=>$('#mHelp').classList.add('on');
+$('#helpClose').onclick=()=>$('#mHelp').classList.remove('on');
+$('#btnMenu').onclick=()=>$('#aside').classList.toggle('show');
+if (matchMedia('(max-width:820px)').matches) $('#btnMenu').style.display='';
+
+/* Arrastrar y soltar carpeta */
+document.addEventListener('dragover', e=>e.preventDefault());
+document.addEventListener('drop', async e=>{
+  e.preventDefault();
+  const items=[...e.dataTransfer.items].filter(i=>i.kind==='file');
+  if (items[0]?.getAsFileSystemHandle){
+    const hs=await Promise.all(items.map(i=>i.getAsFileSystemHandle()));
+    for (const h of hs) if (h?.kind==='directory') await importDirHandle(h);
+    const files=hs.filter(h=>h?.kind==='file');
+    if (files.length){ const fl=await Promise.all(files.map(h=>h.getFile())); importFileList(fl); }
+  } else importFileList([...e.dataTransfer.files]);
+});
+
+/* Teclado */
+document.addEventListener('keydown', e=>{
+  if (e.target.matches('input[type=text],input:not([type]),select')) return;
+  if ($('.modal.on')){ if (e.key==='Escape') $$('.modal.on').forEach(m=>m.classList.remove('on')); return; }
+  if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); return; }
+  if (e.ctrlKey||e.metaKey||e.altKey) return;
+  const menuOpen=$('#tagMenu').classList.contains('on');
+  const num = /^[0-9]$/.test(e.key) ? +e.key : null;
+  if (S.view==='review'){
+    if (num!==null){
+      const it=currentItem(); if (!it) return;
+      if (num===0) setTag(it,null,{toggle:false}); else { const t=S.tags[num-1]; if (!t) return toast(`No hay etiqueta ${num}`); setTag(it,t.id); }
+      closeTagMenu(); renderReviewInfo(); return;
+    }
+    switch(e.key){
+      case 'ArrowRight': e.preventDefault(); closeTagMenu(); decide('selected'); break;
+      case 'ArrowLeft': e.preventDefault(); closeTagMenu(); decide('discarded'); break;
+      case 'ArrowUp': e.preventDefault(); menuOpen?closeTagMenu():openTagMenu(); break;
+      case 'ArrowDown': e.preventDefault(); closeTagMenu(); break;
+      case ' ': e.preventDefault(); zoomKey(); break;
+      case 'f': case 'F': if (rvViewer.z>1.001 && rvViewer.showFace) rvViewer.reset(); else faceZoom(true); break;
+      case 'c': case 'C': compareSimilar(); break;
+      case 'PageDown': e.preventDefault(); step(1); break;
+      case 'PageUp': e.preventDefault(); step(-1); break;
+      case 'Escape': if (menuOpen) closeTagMenu(); else backToLibrary(); break;
+    }
+  } else if (S.view==='library'){
+    if (num!==null && S.checked.size){
+      const t = num===0 ? null : S.tags[num-1]; if (num && !t) return;
+      const its=[...S.checked].map(itemById).filter(Boolean);
+      pushUndo(its.map(it=>({id:it.id, prev:{status:it.status, tag:it.tag}})));
+      its.forEach(it=>it.tag=t?t.id:null); persistDecisions(); renderSoft();
+      toast(t?`${its.length} fotos → ${t.name}`:`Etiqueta quitada a ${its.length} fotos`);
+    }
+  } else if (S.view==='compare'){
+    if (e.key===' '){ e.preventDefault(); const v=cmpViewers[0]; if (v){ v.toggleCenter(); } }
+    if (e.key==='Escape') cmpViewers.forEach(v=>v.reset());
+  }
+});
+
+/* =========================================================
+   Limpiar descartadas
+   ========================================================= */
+const CAN_WRITE = () => HAS_FS && S.fsMode;
+function cleanTargets(){
+  const scope=document.querySelector('[name=clScope]:checked').value;
+  return S.items.filter(i=>i.status==='discarded' && (scope==='all' || S.checked.has(i.id)));
+}
+function openClean(){
+  const all=S.items.filter(i=>i.status==='discarded');
+  if (!all.length) return toast('No hay fotos descartadas');
+  const chk=all.filter(i=>S.checked.has(i.id));
+  $('#clAllInfo').textContent=`(${all.length} · ${fmtBytes(all.reduce((a,i)=>a+itemSize(i),0))})`;
+  $('#clChkInfo').textContent=`(${chk.length})`;
+  $('#clScopeBox').style.display = chk.length ? '' : 'none';
+  document.querySelector(`[name=clScope][value=${chk.length?'checked':'all'}]`).checked=true;
+  $$('#mClean .fsonly').forEach(el=>el.style.display=CAN_WRITE()?'':'none');
+  document.querySelector('[name=clMode][value=list]').checked=true;
+  $('#clWarn').innerHTML = CAN_WRITE() ? '' : `<div class="warnbar" style="margin-bottom:10px">Este navegador (Safari/Firefox) no deja a las páginas modificar archivos, así que aquí solo puedes quitarlas de la biblioteca. Para moverlas o borrarlas del disco abre Criba en <b>Chrome</b> o <b>Edge</b>.</div>`;
+  $('#clProg').style.display='none'; $('#clStatus').textContent=''; $('#clGo').disabled=false;
+  updateCleanPreview(); $('#mClean').classList.add('on');
+}
+function updateCleanPreview(){
+  const t=cleanTargets(), mode=document.querySelector('[name=clMode]:checked').value;
+  const files=t.reduce((a,i)=>a+(i.raw?1:0)+(i.jpg?1:0),0), size=t.reduce((a,i)=>a+itemSize(i),0);
+  $('#clPreview').innerHTML = `${t.length} fotos · ${files} archivos · <b>${fmtBytes(size)}</b>`;
+  $('#clGo').textContent = mode==='delete'?`Eliminar ${files} archivos`:mode==='folder'?'Mover a _Descartadas':'Quitar de la biblioteca';
+}
+$('#mClean').addEventListener('change', updateCleanPreview);
+$('#clCancel').onclick=()=>$('#mClean').classList.remove('on');
+$('#btnClean').onclick=openClean;
+function removeItems(ids){
+  const set=new Set(ids);
+  for (const it of S.items) if (set.has(it.id)){ for (const r of [it.raw,it.jpg]) if (r) delete decisions[recKey(r)]; dropCache(it.id); }
+  const cur=currentItem()?.id;
+  S.items=S.items.filter(i=>!set.has(i.id));
+  ids.forEach(id=>S.checked.delete(id));
+  S.compareIds=S.compareIds.filter(id=>!set.has(id));
+  S.reviewList=S.reviewList.filter(id=>!set.has(id));
+  S.reviewIdx = cur && S.reviewList.includes(cur) ? S.reviewList.indexOf(cur) : Math.min(S.reviewIdx, S.reviewList.length);
+  S.undo=S.undo.filter(u=>u.changes.every(c=>!set.has(c.id)));
+  save('criba.decisions', decisions);
+}
+$('#clGo').onclick=async()=>{
+  const t=cleanTargets(); if (!t.length) return toast('No hay fotos que limpiar');
+  const mode=document.querySelector('[name=clMode]:checked').value;
+  const size=t.reduce((a,i)=>a+itemSize(i),0);
+  if (mode==='delete' && !confirm(`Se borrarán definitivamente ${t.length} fotos (${fmtBytes(size)}) de tu disco. No van a la Papelera y no se puede deshacer.\n\n¿Continuar?`)) return;
+  const done=[], fail=[]; let freed=0;
+  if (mode==='list'){ done.push(...t.map(i=>i.id)); }
+  else {
+    for (const root of S.roots){ const p=await root.requestPermission({mode:'readwrite'}); if (p!=='granted'){ $('#clStatus').textContent='No diste permiso para modificar la carpeta.'; return; } }
+    $('#clGo').disabled=true; const prog=$('#clProg'), bar=prog.firstElementChild; prog.style.display='';
+    const trash=new Map();
+    for (let k=0;k<t.length;k++){
+      const it=t[k]; let okAll=true;
+      for (const r of [it.raw,it.jpg].filter(Boolean)){
+        $('#clStatus').textContent=`${mode==='delete'?'Eliminando':'Moviendo'} ${r.name} (${k+1}/${t.length})`;
+        try{
+          if (mode==='delete'){ await r.parent.removeEntry(r.name); }
+          else {
+            if (!trash.has(r.parent)) trash.set(r.parent, await r.parent.getDirectoryHandle('_Descartadas',{create:true}));
+            const d=trash.get(r.parent); let moved=false;
+            if (r.handle.move){ try{ await r.handle.move(d); moved=true; }catch{} }
+            if (!moved){ const fh=await d.getFileHandle(r.name,{create:true}); const w=await fh.createWritable(); await w.write(await r.handle.getFile()); await w.close(); await r.parent.removeEntry(r.name); }
+          }
+          freed+=r.size;
+        }catch(e){ console.error(e); okAll=false; fail.push(r.name+': '+e.message); }
+      }
+      if (okAll) done.push(it.id);
+      bar.style.width=((k+1)/t.length*100)+'%';
+    }
+  }
+  removeItems(done);
+  $('#mClean').classList.remove('on');
+  const verb = mode==='delete'?'Eliminadas del disco':mode==='folder'?'Movidas a "_Descartadas"':'Quitadas de la biblioteca';
+  $('#sumBody').innerHTML = `<div class="sumgrid">
+      <div class="sumbox"><div class="small">${verb}</div><div class="n" style="color:var(--drop)">${done.length}</div><div class="small">fotos</div></div>
+      <div class="sumbox"><div class="small">${mode==='delete'?'Espacio liberado':mode==='folder'?'Espacio apartado':'Siguen ocupando en disco'}</div><div class="n">${fmtBytes(mode==='list'?size:freed)}</div></div>
+    </div>
+    <p class="small">Quedan ${S.items.length} fotos en la biblioteca.</p>
+    ${fail.length?`<div class="warnbar">${fail.length} archivos no se pudieron procesar:<br>${fail.slice(0,8).map(esc).join('<br>')}</div>`:''}`;
+  $('#mSummary h2').textContent = fail.length?'⚠ Terminado con errores':'✅ Listo';
+  $('#mSummary').classList.add('on');
+  render();
+};
+
+/* Compatibilidad */
+$('#compatNote').textContent = HAS_FS ? '' : 'Nota: en este navegador las fotos se cargan desde una carpeta y la selección se descarga como ZIP. En Chrome o Edge puedes guardar o mover directamente en tu disco.';
+$('#faceInfo').textContent = 'FaceDetector' in window ? 'Detección de rostros integrada del navegador.' : 'La detección de rostros descarga un modelo pequeño la primera vez (requiere internet).';
+render();
+</script>
+</body>
+</html>
