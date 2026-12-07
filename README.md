@@ -32,3 +32,9 @@ En Safari y Firefox también funciona, pero no puede escribir en carpetas: la se
 | `C` | Comparar con fotos tomadas al mismo tiempo |
 | `Ctrl + Z` | Deshacer |
 | `Esc` | Volver a la biblioteca |
+
+## Equipo
+
+- Luis Macías
+- Jennifer Mariscal
+- Jorge Díaz
