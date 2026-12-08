@@ -887,7 +887,7 @@ function setTag(it, tagId, {toggle=true}={}){
   const next = (toggle && it.tag===tagId) ? null : tagId;
   if (next===it.tag) return;
   pushUndo([{id:it.id, prev}]);
-  it.tag = next; persistDecisions();
+  it.tag = next; persistDecisions(); renderTagFilters();
   const t=tagById(next); toast(t?`Etiqueta: ${t.name}`:'Etiqueta quitada');
 }
 
